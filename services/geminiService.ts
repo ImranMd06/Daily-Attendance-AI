@@ -13,11 +13,21 @@ export const generateDailyReport = async (
   }
 
   // 1. Prepare the data for the prompt
+  const now = Date.now();
   const attendanceSummary = employees.map(emp => {
     const record = log.records[emp.id];
     const status = record?.status || AttendanceStatus.UNMARKED;
+    const location = record?.location ? `[Location: ${record.location}]` : "";
     const note = record?.note ? `(Note: ${record.note})` : "";
-    return `- ${emp.name} (${emp.role}): ${status} ${note}`;
+    
+    let durationInfo = "";
+    // Calculate work hours if Present, Half Day, or on Break (assuming they worked before break)
+    if ([AttendanceStatus.PRESENT, AttendanceStatus.HALF_DAY, AttendanceStatus.BREAK].includes(status) && record?.checkInTime) {
+        const elapsedHours = ((now - record.checkInTime) / (1000 * 60 * 60)).toFixed(1);
+        durationInfo = `[Time since check-in: ${elapsedHours}h]`;
+    }
+
+    return `- ${emp.name} (${emp.role}): ${status} ${location} ${durationInfo} ${note}`;
   }).join("\n");
 
   const prompt = `
@@ -31,10 +41,12 @@ export const generateDailyReport = async (
     
     Instructions:
     1.  **Subject Line**: Create a concise subject line including the date.
-    2.  **Summary Section**: Briefly summarize the overall attendance (e.g., "All present", "2 absent today").
-    3.  **Details**: List who is Absent, Late, or on Leave clearly. You do not need to list everyone who is Present unless everyone is present.
-    4.  **Tone**: Professional, clear, and concise.
-    5.  **Format**: Use plain text with clear headings or bullet points suitable for Email or Slack.
+    2.  **Summary Section**: Briefly summarize the overall attendance. Mention if anyone is on Half Day.
+    3.  **Details**: List who is Absent, Late, or on Leave. 
+    4.  **Work Duration**: If an employee is PRESENT, BREAK, or HALF_DAY, briefly mention their logged hours if relevant.
+    5.  **Location**: Include location (e.g. Office, Remote) if provided.
+    6.  **Tone**: Professional, clear, and concise.
+    7.  **Format**: Use plain text with clear headings or bullet points suitable for Email or Slack.
   `;
 
   try {

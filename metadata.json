@@ -1,5 +1,7 @@
 {
   "name": "Copy of DailyAttend AI",
   "description": "A smart daily attendance tracker that uses Gemini to generate professional status reports and team updates instantly.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [
+    "geolocation"
+  ]
 }
